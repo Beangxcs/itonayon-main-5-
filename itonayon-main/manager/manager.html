@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>RentEase Manager Dashboard</title>
+
+  <!-- Font (Inter) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome for icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+  <!-- Main CSS -->
+  <link rel="stylesheet" href="manager.css" />
+
+  <!-- Chart.js (stable build) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="sidebar card" aria-label="Main navigation">
+      <div class="brand">
+        <button id="sidebarClose" class="icon-btn" title="Close sidebar"><i class="fas fa-angle-left"></i></button>
+        <div>Manager Dashboard</div>
+      </div>
+      <div class="muted">Overview · Users · Bookings · Rentals</div>
+
+      <nav id="nav" class="nav" aria-label="Primary">
+        <button class="nav-btn active" data-view="overview">Overview</button>
+        <button class="nav-btn" data-view="users">Users</button>
+        <button class="nav-btn" data-view="properties">Properties</button>
+        <button class="nav-btn" data-view="bookings">Bookings</button>
+        <button class="nav-btn" data-view="reports">Reports</button>
+        <button class="nav-btn" data-view="settings">Settings</button>
+      </nav>
+
+      <div class="quick">
+        <button id="addBookingBtn" class="btn">New Booking</button>
+        <button id="addUserBtn" class="btn ghost">New User</button>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main" role="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="hamburger" class="icon-btn" aria-label="Toggle menu"><i class="fas fa-bars"></i></button>
+          <div class="search-wrap">
+            <input id="globalSearch" class="input" placeholder="Search users, bookings, properties..." />
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button id="exportCSV" class="btn ghost">Export CSV</button>
+          <div id="userRoleTag" class="tag">Role: Manager</div>
+
+          <div id="authArea" class="auth-info"></div>
+
+          <div class="notif">
+            <button id="notifBtn" class="btn ghost notif-btn" aria-label="Notifications">
+              <i class="fa-solid fa-bell fa-lg"></i>
+            </button>
+            <span id="notifBadge" class="badge" aria-live="polite">0</span>
+          </div>
+
+          <div title="Toggle theme" class="theme-toggle">
+            <label id="darkModeSwitch" class="switch" role="switch" aria-checked="false"><span class="knob"></span></label>
+          </div>
+
+          <button id="logoutBtn" class="btn ghost" title="Logout" style="color: #ef4444;">
+            <i class="fa-solid fa-right-from-bracket"></i> Logout
+          </button>
+        </div>
+      </header>
+
+      <!-- OVERVIEW -->
+      <section id="view-overview" class="view card" aria-hidden="false">
+        <div id="kpiRow" class="kpis"></div>
+
+        <div class="grid-2">
+          <div class="card elevated">
+            <div class="card-head">
+              <div>
+                <div class="muted">Revenue (12 months)</div>
+                <div id="revenueTotal" class="revenue-total">$0</div>
+              </div>
+              <div class="muted-sm">Trend</div>
+            </div>
+
+            <div class="chart-actions" style="display:flex;gap:8px;align-items:center;margin-top:8px;">
+              <button id="randomizeChart" class="btn ghost">Randomize Data</button>
+              <button id="resetChart" class="btn ghost">Reset</button>
+            </div>
+
+            <div class="chart-wrap">
+              <canvas id="revenueChart"></canvas>
+            </div>
+          </div>
+
+          <aside class="card right-col elevated">
+            <div>
+              <div class="muted">Upcoming Check-ins</div>
+              <table id="upcomingChecks" class="table small-table">
+                <thead><tr><th>Guest</th><th>When</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+
+            <div class="alerts-block" style="margin-top:12px">
+              <div class="muted">Alerts</div>
+              <div id="alerts" class="muted-sm">No alerts</div>
+            </div>
+          </aside>
+        </div>
+
+        <div class="card elevated occupancy-card" style="margin-top:12px;">
+          <div class="card-head">
+            <div class="muted">Occupancy by property type</div>
+            <div class="muted-sm">Last 90 days</div>
+          </div>
+          <div class="occupancy-wrap">
+            <div class="chart-wrap small" style="height:160px;"><canvas id="occupancyChart"></canvas></div>
+            <div id="occupancyLegend" class="legend-col"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- USERS -->
+      <section id="view-users" class="view card" aria-hidden="true" style="display:none">
+        <div class="section-head">
+          <div>
+            <div class="muted">Users</div>
+            <h2>User Directory</h2>
+          </div>
+          <div class="table-search">
+            <input id="userSearch" class="input" placeholder="Filter users..." />
+            <select id="roleFilter" class="select">
+              <option value="">All roles</option>
+              <option value="manager">Manager</option>
+              <option value="staff">Staff</option>
+              <option value="readonly">Read-only</option>
+            </select>
+            <button id="openCreateUser" class="btn">New User</button>
+            <button id="exportUsers" class="btn ghost">Export</button>
+          </div>
+        </div>
+
+        <div class="roles-grid">
+          <div class="role-card card elevated">
+            <div class="role-head">
+              <div><strong>Manager</strong><div class="muted-sm">Full access</div></div>
+              <div class="role-actions">
+                <label><input id="selectAllManager" type="checkbox" /> <span class="muted-sm">Select</span></label>
+                <button id="managerEnable" class="btn">Enable</button>
+                <button id="managerDisable" class="btn ghost">Disable</button>
+              </div>
+            </div>
+            <table id="managerTable" class="table"><thead><tr><th></th><th>Name</th><th>Email</th><th>Status</th><th>Actions</th></tr></thead><tbody></tbody></table>
+          </div>
+
+          <div class="role-card card elevated">
+            <div class="role-head">
+              <div><strong>Staff</strong><div class="muted-sm">Manage bookings</div></div>
+              <div class="role-actions">
+                <label><input id="selectAllStaff" type="checkbox" /> <span class="muted-sm">Select</span></label>
+                <button id="staffEnable" class="btn">Enable</button>
+                <button id="staffDisable" class="btn ghost">Disable</button>
+              </div>
+            </div>
+            <table id="staffTable" class="table"><thead><tr><th></th><th>Name</th><th>Email</th><th>Status</th><th>Actions</th></tr></thead><tbody></tbody></table>
+          </div>
+
+          <div class="role-card card elevated">
+            <div class="role-head">
+              <div><strong>Read-only</strong><div class="muted-sm">View only</div></div>
+              <div class="role-actions">
+                <label><input id="selectAllRead" type="checkbox" /> <span class="muted-sm">Select</span></label>
+                <button id="readEnable" class="btn">Enable</button>
+                <button id="readDisable" class="btn ghost">Disable</button>
+              </div>
+            </div>
+            <table id="readTable" class="table"><thead><tr><th></th><th>Name</th><th>Email</th><th>Status</th><th>Actions</th></tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+
+        <div id="userTransactionsPanel" class="user-transactions card elevated" style="display:none;margin-top:12px;">
+          <div class="txn-head">
+            <div><strong id="txnPanelTitle">Transactions</strong><div id="txnPanelSub" class="muted-sm">Showing recent transactions</div></div>
+            <div><button id="closeTxnPanel" class="btn ghost">Close</button></div>
+          </div>
+          <div id="txnList" class="txn-list"></div>
+        </div>
+      </section>
+
+      <!-- BOOKINGS (rental history placed BELOW bookings) -->
+      <section id="view-bookings" class="view card" aria-hidden="true" style="display:none">
+        <div class="section-head">
+          <div>
+            <div class="muted">Bookings & Rental History</div>
+            <h2>Manage bookings & rentals</h2>
+          </div>
+          <div class="table-search">
+            <input id="bookingSearch" class="input" placeholder="Search bookings or rentals..." />
+            <select id="bookingStatusFilter" class="select">
+              <option value="">All statuses</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="checked_in">Checked-in</option>
+              <option value="checked_out">Checked-out</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+            <select id="propertyFilterTop" class="select"><option value="">All properties</option></select>
+            <button id="newBooking" class="btn">New Booking</button>
+            <button id="exportBookingsRentals" class="btn ghost">Export</button>
+          </div>
+        </div>
+
+        <div class="card elevated">
+          <div class="card-head">
+            <div><strong>Bookings</strong><div class="muted-sm">Current & upcoming</div></div>
+            <div class="muted-sm">Total: <span id="bookingsCount">0</span></div>
+          </div>
+          <table id="bookingsTable" class="table"><thead><tr><th>Booking ID</th><th>Guest</th><th>Property</th><th>Check-in</th><th>Check-out</th><th>Nights</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+
+        <!-- Rental History placed directly BELOW bookings -->
+        <div class="card elevated" style="margin-top:12px;">
+          <div class="card-head">
+            <div><strong>Rental History</strong><div class="muted-sm">Past rentals & revenue</div></div>
+            <div class="muted-sm">Total: <span id="rentalsCount">0</span></div>
+          </div>
+          <table id="rentalsTable" class="table"><thead><tr><th>Rental ID</th><th>Property</th><th>Guest</th><th>Period</th><th>Nights</th><th>Gross</th><th>Net</th></tr></thead><tbody></tbody></table>
+        </div>
+      </section>
+
+      <!-- REPORTS -->
+      <section id="view-reports" class="view card" aria-hidden="true" style="display:none">
+        <div class="section-head">
+          <div>
+            <div class="muted">Reports</div>
+            <h2>Revenue breakdown</h2>
+          </div>
+          <div><button id="downloadReport" class="btn">Download</button></div>
+        </div>
+
+        <div class="card elevated">
+          <canvas id="revenuePieChart" width="400" height="220"></canvas>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="view-settings" class="view card" aria-hidden="true" style="display:none">
+        <div class="section-head">
+          <div>
+            <div class="muted">Settings</div>
+            <h2>Preferences</h2>
+          </div>
+          <div class="small-muted">Saved locally</div>
+        </div>
+
+        <div class="card elevated settings-card">
+          <div class="settings-row">
+            <div><div class="label-strong">Dark mode</div><div class="muted-sm">Toggle UI theme</div></div>
+            <div class="toggle"><label id="darkModeSwitchSettings" class="switch" role="switch" aria-checked="false"><span class="knob"></span></label></div>
+          </div>
+
+          <div class="settings-row">
+            <div><div class="label-strong">Email notifications</div><div class="muted-sm">Booking & payout emails</div></div>
+            <div class="toggle"><label id="emailNotifSwitch" class="switch" role="switch" aria-checked="true"><span class="knob"></span></label></div>
+          </div>
+
+          <div class="settings-row">
+            <div><div class="label-strong">Default currency</div><div class="muted-sm">Display & export currency</div></div>
+            <div><select id="defaultCurrency" class="select-small"><option value="USD">USD</option><option value="PHP">PHP</option><option value="EUR">EUR</option></select></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="footer card">Dashboard demo • Mock data • Local-only</div>
+    </main>
+  </div>
+
+  <div id="overlay" class="overlay" role="presentation"></div>
+
+  <aside id="slide" class="slide" aria-hidden="true">
+    <div class="slide-head">
+      <div id="slideTitle" class="slide-title">Details</div>
+      <div><button id="closeSlide" class="btn ghost">Close</button></div>
+    </div>
+    <div id="slideBody" class="slide-body"></div>
+  </aside>
+
+  <!-- Main JS -->
+  <script src="../log in/auth_utils.js"></script>
+  <script src="manager.js"></script>
+</body>
+</html>
